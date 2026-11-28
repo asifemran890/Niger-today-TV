@@ -5,6 +5,7 @@ const userRoute = require("./user.routes");
 const docsRoute = require("./docs.routes");
 const customerRoute = require("./customer.routes");
 const renewalRoute = require("./renewal.routes");
+const settingsRoute = require("./settings.routes");
 
 const router = express.Router();
 
@@ -24,6 +25,10 @@ const defaultRoutes = [
   {
     path: "/renewal",
     route: renewalRoute,
+  },
+  {
+    path: "/settings",
+    route: settingsRoute,
   },
 ];
 

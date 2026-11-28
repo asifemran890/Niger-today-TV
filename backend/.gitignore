@@ -15,3 +15,6 @@ app.log*
 
 /public
 /dist
+
+.vercel
+.env*
