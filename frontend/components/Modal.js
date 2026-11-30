@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
 
-export default function Modal({ open, onClose, icon, iconClass = "bg-brand-50 text-brand-600", title, subtitle, children, width = "max-w-md" }) {
+export default function Modal({ open, onClose, icon, iconClass = "bg-brand-50 text-brand-600", title, subtitle, headerActions, children, width = "max-w-md" }) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -34,6 +34,11 @@ export default function Modal({ open, onClose, icon, iconClass = "bg-brand-50 te
             <h2 className="text-[15px] font-semibold text-ink-900">{title}</h2>
             {subtitle && <p className="text-xs text-ink-500">{subtitle}</p>}
           </div>
+          {headerActions && (
+            <div className="hidden flex-wrap items-center justify-end gap-2 sm:flex">
+              {headerActions}
+            </div>
+          )}
           <button onClick={onClose} className="rounded-md p-1 text-ink-400 hover:bg-slate-100 hover:text-ink-700" aria-label="Close">
             <X size={16} />
           </button>

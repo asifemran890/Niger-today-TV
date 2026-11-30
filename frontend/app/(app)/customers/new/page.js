@@ -30,6 +30,7 @@ export default function AddCustomerPage() {
 
   const [form, setForm] = useState({ name: "", phone: "", email: "", startDate: todayISO(), months: 3 });
   const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   const expiry = form.startDate ? addMonths(form.startDate, form.months) : null;
@@ -45,7 +46,7 @@ export default function AddCustomerPage() {
     return e;
   };
 
-  const submit = (ev) => {
+  const submit = async (ev) => {
     ev.preventDefault();
     const e = validate();
     setErrors(e);
@@ -53,12 +54,15 @@ export default function AddCustomerPage() {
       toast.error("Could not save customer", "Please check the details and try again.");
       return;
     }
+    setIsSubmitting(true);
     try {
-      addCustomer({ ...form, durationMonths: form.months });
+      await addCustomer({ ...form, durationMonths: form.months });
       toast.success("Customer added", `${form.name.trim()} · expires ${fmtFull(expiry)}`);
       router.push("/customers");
-    } catch {
-      toast.error("Could not save customer", "Please check the details and try again.");
+    } catch (error) {
+      toast.error("Could not save customer", error.message || "Please try again.");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -131,8 +135,8 @@ export default function AddCustomerPage() {
             </div>
             <div className="flex justify-end gap-2">
               <Link href="/customers" className="btn-outline">Cancel</Link>
-              <button type="submit" className="btn-primary">
-                <Check size={14} /> Add Customer
+              <button type="submit" disabled={isSubmitting} className="btn-primary disabled:opacity-60">
+                <Check size={14} /> {isSubmitting ? "Adding…" : "Add Customer"}
               </button>
             </div>
           </div>

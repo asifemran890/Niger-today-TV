@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import { RefreshCw, CheckCircle2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Avatar, EmptyState, PageHeader, SearchBox, StatusBadge } from "@/components/ui";
@@ -9,12 +8,14 @@ import ReminderModal from "@/components/ReminderModal";
 import RenewModal from "@/components/RenewModal";
 import { fmtShort } from "@/lib/dates";
 import { matchesQuery, withStatus } from "@/lib/helpers";
+import CustomerDetailsModal from "@/components/CustomerDetailsModal";
 
 export default function ExpiredPage() {
-  const { customers } = useStore();
+  const { customers, customersLoading, customersError, refreshCustomers } = useStore();
   const [q, setQ] = useState("");
   const [reminder, setReminder] = useState(null);
   const [renew, setRenew] = useState(null);
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
 
   const list = useMemo(
     () =>
@@ -24,6 +25,18 @@ export default function ExpiredPage() {
     [customers]
   );
   const rows = list.filter((c) => matchesQuery(c, q));
+
+  if (customersLoading) {
+    return <div className="card py-12 text-center text-sm text-ink-500">Loading database customers…</div>;
+  }
+  if (customersError) {
+    return (
+      <div className="card flex items-center justify-between gap-3 p-4 text-sm text-red-600">
+        <span>{customersError}</span>
+        <button className="btn-outline btn-sm" onClick={refreshCustomers}>Retry</button>
+      </div>
+    );
+  }
 
   if (list.length === 0) {
     return (
@@ -65,13 +78,13 @@ export default function ExpiredPage() {
               {rows.map((c) => (
                 <tr key={c.id} className="hover:bg-slate-50/60">
                   <td className="td">
-                    <Link href={`/customers/${c.id}`} className="flex items-center gap-2.5">
+                    <button type="button" onClick={() => setSelectedCustomer(c)} className="flex items-center gap-2.5 text-left">
                       <Avatar name={c.name} />
                       <span>
                         <span className="block text-[13px] font-medium text-ink-900 hover:text-brand-600">{c.name}</span>
                         <span className="block text-[11px] text-ink-500">{c.email}</span>
                       </span>
-                    </Link>
+                    </button>
                   </td>
                   <td className="td">{c.phone}</td>
                   <td className="td">{fmtShort(c.expiryDate)}</td>
@@ -100,6 +113,7 @@ export default function ExpiredPage() {
 
       <ReminderModal customer={reminder} onClose={() => setReminder(null)} />
       <RenewModal customer={renew} onClose={() => setRenew(null)} />
+      <CustomerDetailsModal customer={selectedCustomer} onClose={() => setSelectedCustomer(null)} />
     </>
   );
 }

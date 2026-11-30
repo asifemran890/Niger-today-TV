@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Copy, MessageCircle } from "lucide-react";
+import { Copy, Mail, MessageCircle } from "lucide-react";
 import Modal from "./Modal";
 import { useToast } from "./Toast";
+import { useStore } from "@/lib/store";
 import { buildReminder, defaultTemplate } from "@/lib/helpers";
 
 const TEMPLATES = [
@@ -15,8 +16,10 @@ const TEMPLATES = [
 
 export default function ReminderModal({ customer, onClose }) {
   const toast = useToast();
+  const { sendCustomerReminderEmail } = useStore();
   const [template, setTemplate] = useState("3");
   const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     if (!customer) return;
@@ -39,6 +42,28 @@ export default function ReminderModal({ customer, onClose }) {
       onClose();
     } catch {
       toast.error("Could not copy", "Select the message and copy it manually.");
+    }
+  };
+
+  const sendEmail = async () => {
+    if (!customer.email) {
+      toast.error("No email address", "Add an email address to this customer first.");
+      return;
+    }
+
+    setSending(true);
+    try {
+      await sendCustomerReminderEmail(
+        customer.id,
+        "Subscription reminder",
+        message,
+      );
+      toast.success("Email sent", `Reminder sent to ${customer.email}.`);
+      onClose();
+    } catch (error) {
+      toast.error("Could not send email", error.message || "Please try again.");
+    } finally {
+      setSending(false);
     }
   };
 
@@ -79,6 +104,9 @@ export default function ReminderModal({ customer, onClose }) {
 
       <div className="flex justify-end gap-2">
         <button className="btn-outline" onClick={onClose}>Cancel</button>
+        <button className="btn-outline" onClick={sendEmail} disabled={sending}>
+          <Mail size={14} /> {sending ? "Sending…" : "Send Email"}
+        </button>
         <button className="btn-primary" onClick={copy}>
           <Copy size={14} /> Copy message
         </button>

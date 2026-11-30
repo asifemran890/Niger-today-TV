@@ -7,14 +7,16 @@ import { AlertTriangle, CheckCircle2, Clock, MessageCircle, Plus, Users } from "
 import { useStore } from "@/lib/store";
 import { Avatar, PageHeader, SearchBox, StatusBadge } from "@/components/ui";
 import ReminderModal from "@/components/ReminderModal";
+import CustomerDetailsModal from "@/components/CustomerDetailsModal";
 import { fmtShort, fmtToday } from "@/lib/dates";
 import { initials, withStatus } from "@/lib/helpers";
 
 export default function DashboardPage() {
-  const { customers, user } = useStore();
+  const { customers, user, customersLoading, customersError, refreshCustomers } = useStore();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [reminder, setReminder] = useState(null);
+  const [selectedCustomer, setSelectedCustomer] = useState(null);
 
   const all = useMemo(() => withStatus(customers), [customers]);
   const active = all.filter((c) => c.status.key === "active");
@@ -37,6 +39,17 @@ export default function DashboardPage() {
 
   return (
     <>
+      {customersLoading && (
+        <div className="mb-4 rounded-lg bg-white px-3 py-2 text-sm text-ink-500">
+          Loading database customers…
+        </div>
+      )}
+      {customersError && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
+          <span>{customersError}</span>
+          <button className="btn-outline btn-sm" onClick={refreshCustomers}>Retry</button>
+        </div>
+      )}
       <div className="-mx-1 -mt-2 lg:mx-0 lg:mt-0">
         <div className="mb-4 flex items-end justify-between lg:hidden">
           <div>
@@ -113,9 +126,9 @@ export default function DashboardPage() {
                       {expiring.slice(0, 5).map((c) => (
                         <tr key={c.id}>
                           <td className="td">
-                            <Link href={`/customers/${c.id}`} className="flex items-center gap-2.5 font-medium text-ink-900 hover:text-brand-600">
+                            <button type="button" onClick={() => setSelectedCustomer(c)} className="flex items-center gap-2.5 text-left font-medium text-ink-900 hover:text-brand-600">
                               <Avatar name={c.name} /> {c.name}
-                            </Link>
+                            </button>
                           </td>
                           <td className="td">{fmtShort(c.expiryDate)}</td>
                           <td className="td"><StatusBadge status={c.status} /></td>
@@ -141,11 +154,13 @@ export default function DashboardPage() {
                 <ul className="divide-y divide-slate-100">
                   {expired.slice(0, 5).map((c) => (
                     <li key={c.id} className="flex items-center gap-2.5 py-3">
-                      <Avatar name={c.name} />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-medium text-ink-900">{c.name}</p>
-                        <p className="text-[11px] text-red-600">Expired {c.status.label}</p>
-                      </div>
+                      <button type="button" onClick={() => setSelectedCustomer(c)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                        <Avatar name={c.name} />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13px] font-medium text-ink-900 hover:text-brand-600">{c.name}</p>
+                          <p className="text-[11px] text-red-600">Expired {c.status.label}</p>
+                        </div>
+                      </button>
                       <button className="btn-outline btn-sm" onClick={() => setReminder(c)}>Message</button>
                     </li>
                   ))}
@@ -197,14 +212,14 @@ export default function DashboardPage() {
               {needsAttention.slice(0, 3).map((customer) => (
                 <li key={customer.id} className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-2 py-2 shadow-card">
                   <Avatar name={customer.name} />
-                  <Link href={`/customers/${customer.id}`} className="min-w-0 flex-1">
+                  <button type="button" onClick={() => setSelectedCustomer(customer)} className="min-w-0 flex-1 text-left">
                     <span className="block truncate text-[10px] font-medium text-ink-900">{customer.name}</span>
                     <span className={`mt-0.5 inline-flex rounded-full px-1.5 py-0.5 text-[9px] font-medium ${
                       customer.status.key === "expired" ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-600"
                     }`}>
                       {customer.status.key === "expired" ? "Expired " : ""}{customer.status.label}
                     </span>
-                  </Link>
+                  </button>
                   <button
                     onClick={() => setReminder(customer)}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-50 text-ink-500 hover:bg-brand-50 hover:text-brand-600"
@@ -220,6 +235,7 @@ export default function DashboardPage() {
       </div>
 
       <ReminderModal customer={reminder} onClose={() => setReminder(null)} />
+      <CustomerDetailsModal customer={selectedCustomer} onClose={() => setSelectedCustomer(null)} />
     </>
   );
 }

@@ -20,16 +20,24 @@ function EditModal({ customer, onClose }) {
   const [name, setName] = useState(customer.name);
   const [phone, setPhone] = useState(customer.phone);
   const [email, setEmail] = useState(customer.email || "");
+  const [saving, setSaving] = useState(false);
 
-  const save = (e) => {
+  const save = async (e) => {
     e.preventDefault();
     if (!name.trim() || !phone.trim()) {
       toast.error("Could not save customer", "Name and phone are required.");
       return;
     }
-    updateCustomer(customer.id, { name: name.trim(), phone: phone.trim(), email: email.trim() });
-    toast.success("Customer updated");
-    onClose();
+    setSaving(true);
+    try {
+      await updateCustomer(customer.id, { name: name.trim(), phone: phone.trim(), email: email.trim() });
+      toast.success("Customer updated");
+      onClose();
+    } catch (error) {
+      toast.error("Could not save customer", error.message || "Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -49,7 +57,9 @@ function EditModal({ customer, onClose }) {
         </div>
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-outline" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary"><Check size={14} /> Save changes</button>
+          <button type="submit" disabled={saving} className="btn-primary disabled:opacity-60">
+            <Check size={14} /> {saving ? "Saving…" : "Save changes"}
+          </button>
         </div>
       </form>
     </Modal>
@@ -60,24 +70,44 @@ export default function CustomerDetailsPage() {
   const { id } = useParams();
   const router = useRouter();
   const toast = useToast();
-  const { customers, deleteCustomer } = useStore();
+  const { customers, customersLoading, customersError, refreshCustomers, deleteCustomer } = useStore();
   const [modal, setModal] = useState(null); // 'renew' | 'reminder' | 'delete' | 'edit'
 
   const customer = customers.find((c) => c.id === id);
+  const back = { href: "/customers", label: "Customers" };
+
+  if (customersLoading) {
+    return <div className="card py-12 text-center text-sm text-ink-500">Loading customer…</div>;
+  }
+  if (customersError) {
+    return (
+      <div className="card flex items-center justify-between gap-3 p-4 text-sm text-red-600">
+        <span>{customersError}</span>
+        <button className="btn-outline btn-sm" onClick={refreshCustomers}>Retry</button>
+      </div>
+    );
+  }
 
   if (!customer) {
     return (
       <div className="card p-10 text-center">
         <p className="text-sm font-semibold text-ink-900">Customer not found</p>
         <p className="mb-4 mt-1 text-xs text-ink-500">They may have been deleted.</p>
-        <Link href="/customers" className="btn-primary">Back to customers</Link>
+        <Link href={back.href} className="btn-primary">Back to {back.label}</Link>
       </div>
     );
   }
 
-  const status = getStatus(customer);
-  const total = Math.max(1, daysBetween(customer.startDate, customer.expiryDate));
-  const pct = Math.min(100, Math.max(0, Math.round((daysBetween(customer.startDate, localToday()) / total) * 100)));
+  const hasSubscriptionDates = Boolean(customer.startDate && customer.expiryDate);
+  const status = customer.expiryDate
+    ? getStatus(customer)
+    : { key: "active", days: null, label: "No expiry date" };
+  const total = hasSubscriptionDates
+    ? Math.max(1, daysBetween(customer.startDate, customer.expiryDate))
+    : 1;
+  const pct = hasSubscriptionDates
+    ? Math.min(100, Math.max(0, Math.round((daysBetween(customer.startDate, localToday()) / total) * 100)))
+    : 0;
 
   function localToday() {
     const d = new Date();
@@ -91,8 +121,9 @@ export default function CustomerDetailsPage() {
       ? { big: "text-amber-600", bar: "bg-amber-500", chip: "bg-amber-100 text-amber-700", dot: "bg-amber-500", text: `Expiring · ${status.label}` }
       : { big: "text-emerald-600", bar: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-700", dot: "bg-emerald-500", text: "Active" };
 
-  const bigText =
-    status.key === "expired"
+  const bigText = !customer.expiryDate
+    ? "No expiry date"
+    : status.key === "expired"
       ? `Expired ${status.label}`
       : status.days === 0
       ? "Expires today"
@@ -107,12 +138,22 @@ export default function CustomerDetailsPage() {
     }
   };
 
-  const history = [...customer.renewals].reverse();
+  const history = [...(customer.renewals || [])].reverse();
+
+  const confirmDelete = async () => {
+    try {
+      await deleteCustomer(customer.id);
+      toast.success("Customer deleted", customer.name);
+      router.push(back.href);
+    } catch (error) {
+      toast.error("Could not delete customer", error.message || "Please try again.");
+    }
+  };
 
   return (
     <>
-      <Link href="/customers" className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:underline">
-        <ArrowLeft size={13} /> Customers
+      <Link href={back.href} className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 hover:underline">
+        <ArrowLeft size={13} /> {back.label}
       </Link>
 
       <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -126,7 +167,9 @@ export default function CustomerDetailsPage() {
                 {tone.text}
               </span>
             </div>
-            <p className="text-xs text-ink-500">Customer since {fmtFull(customer.createdAt)}</p>
+            <p className="text-xs text-ink-500">
+              Customer since {customer.createdAt ? fmtFull(customer.createdAt) : "—"}
+            </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -143,20 +186,22 @@ export default function CustomerDetailsPage() {
             <p className="mb-4 text-[11px] text-ink-500">Current plan details</p>
             <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
               <p className={`text-4xl font-bold ${tone.big}`}>{bigText}</p>
-              <p className="text-xs text-ink-500">Expires {fmtFull(customer.expiryDate)}</p>
+              <p className="text-xs text-ink-500">
+                Expires {customer.expiryDate ? fmtFull(customer.expiryDate) : "—"}
+              </p>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
               <div className={`h-full rounded-full ${tone.bar}`} style={{ width: `${pct}%` }} />
             </div>
             <div className="mb-4 mt-1.5 flex justify-between text-[11px] text-ink-500">
-              <span>{fmtShort(customer.startDate)}</span>
-              <span>{fmtShort(customer.expiryDate)}</span>
+              <span>{customer.startDate ? fmtShort(customer.startDate) : "—"}</span>
+              <span>{customer.expiryDate ? fmtShort(customer.expiryDate) : "—"}</span>
             </div>
             <dl className="divide-y divide-slate-100 border-t border-slate-100 text-[13px]">
               {[
-                ["Start date", fmtFull(customer.startDate)],
+                ["Start date", customer.startDate ? fmtFull(customer.startDate) : "—"],
                 ["Duration", monthsLabel(customer.durationMonths)],
-                ["Expiration date", fmtFull(customer.expiryDate)],
+                ["Expiration date", customer.expiryDate ? fmtFull(customer.expiryDate) : "—"],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between py-3">
                   <dt className="text-ink-500">{k}</dt>
@@ -233,12 +278,7 @@ export default function CustomerDetailsPage() {
         <DeleteModal
           customer={customer}
           onClose={() => setModal(null)}
-          onConfirm={() => {
-            const name = customer.name;
-            deleteCustomer(customer.id);
-            toast.success("Customer deleted", name);
-            router.push("/customers");
-          }}
+          onConfirm={confirmDelete}
         />
       )}
     </>

@@ -14,6 +14,7 @@ export default function RenewModal({ customer, onClose }) {
   const { renewCustomer } = useStore();
   const toast = useToast();
   const [months, setMonths] = useState(3);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (customer) setMonths(3);
@@ -21,14 +22,23 @@ export default function RenewModal({ customer, onClose }) {
 
   if (!customer) return null;
 
-  const status = getStatus(customer);
+  const status = customer.expiryDate
+    ? getStatus(customer)
+    : { key: "active", days: null, label: "No expiry date" };
   const from = daysBetween(todayISO(), customer.expiryDate) >= 0 ? customer.expiryDate : todayISO();
   const newExpiry = addMonths(from, months);
 
-  const confirm = () => {
-    renewCustomer(customer.id, months);
-    toast.success("Subscription renewed", `${customer.name} · new expiry ${fmtFull(newExpiry)}`);
-    onClose();
+  const confirm = async () => {
+    setIsSubmitting(true);
+    try {
+      await renewCustomer(customer.id, months);
+      toast.success("Subscription renewed", `${customer.name} · new expiry ${fmtFull(newExpiry)}`);
+      onClose();
+    } catch (error) {
+      toast.error("Could not renew subscription", error.message || "Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -42,7 +52,9 @@ export default function RenewModal({ customer, onClose }) {
       <div className="mb-4 flex items-center justify-between rounded-lg bg-slate-50 px-3.5 py-3">
         <div>
           <p className="text-[11px] text-ink-500">Current expiry</p>
-          <p className="text-[13px] font-semibold text-ink-900">{fmtFull(customer.expiryDate)}</p>
+          <p className="text-[13px] font-semibold text-ink-900">
+            {customer.expiryDate ? fmtFull(customer.expiryDate) : "—"}
+          </p>
         </div>
         <StatusBadge status={status} />
       </div>
@@ -76,8 +88,8 @@ export default function RenewModal({ customer, onClose }) {
 
       <div className="flex justify-end gap-2">
         <button className="btn-outline" onClick={onClose}>Cancel</button>
-        <button className="btn-primary" onClick={confirm}>
-          <Check size={14} /> Confirm renewal
+        <button className="btn-primary disabled:opacity-60" disabled={isSubmitting} onClick={confirm}>
+          <Check size={14} /> {isSubmitting ? "Renewing…" : "Confirm renewal"}
         </button>
       </div>
     </Modal>

@@ -75,6 +75,11 @@ EMAIL_PASSWORD=your_email_password
 npm run dev
 ```
 
+The backend listens on port `3001` by default so it can run alongside the
+frontend on port `3000`. Set `PORT` to override the backend port and
+`FRONTEND_URL` to the frontend origin (defaults to
+`http://192.168.0.113:3000`) in `backend/.env`.
+
 ---
 
 ## 🚀 API Endpoints

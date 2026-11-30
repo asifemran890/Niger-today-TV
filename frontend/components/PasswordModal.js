@@ -32,6 +32,7 @@ export default function PasswordModal({ open, onClose }) {
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
   const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const close = () => {
     setCurrent("");
@@ -41,7 +42,7 @@ export default function PasswordModal({ open, onClose }) {
     onClose();
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const errs = {};
     if (!current) errs.current = "Enter your current password.";
@@ -49,10 +50,18 @@ export default function PasswordModal({ open, onClose }) {
     if (confirm !== next) errs.confirm = "Passwords do not match.";
     if (Object.keys(errs).length) return setErrors(errs);
 
-    const res = changePassword(current, next);
-    if (!res.ok) return setErrors({ current: res.error });
-    toast.success("Password updated", "Use your new password next time you log in.");
-    close();
+    setIsSubmitting(true);
+    try {
+      const res = await changePassword(current, next);
+      if (!res.ok) {
+        setErrors({ current: res.error });
+        return;
+      }
+      toast.success("Password updated", "Use your new password next time you log in.");
+      close();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -69,7 +78,9 @@ export default function PasswordModal({ open, onClose }) {
         <Field label="Confirm new password" value={confirm} onChange={setConfirm} error={errors.confirm} />
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className="btn-outline" onClick={close}>Cancel</button>
-          <button type="submit" className="btn-primary">Update password</button>
+          <button type="submit" disabled={isSubmitting} className="btn-primary disabled:opacity-60">
+            {isSubmitting ? "Updating…" : "Update password"}
+          </button>
         </div>
       </form>
     </Modal>

@@ -2,15 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { addMonths, daysBetween, todayISO } from "./dates";
-import { buildSeed } from "./seed";
+import { apiRequest, normalizeCustomer } from "./api";
 
 const KEY = "nt_data_v1";
+const TOKEN_KEY = "nt_access_token";
 
 const DEFAULT_USER = {
   name: "Alex Owner",
   email: "owner@email.com",
-  username: "owner",
-  password: "admin123",
 };
 
 const DEFAULT_SETTINGS = { remind7: true, remind3: true, remind1: true };
@@ -23,6 +22,9 @@ export function StoreProvider({ children }) {
   const [user, setUser] = useState(DEFAULT_USER);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [session, setSession] = useState(false);
+  const [accessToken, setAccessToken] = useState(null);
+  const [customersLoading, setCustomersLoading] = useState(false);
+  const [customersError, setCustomersError] = useState("");
 
   // Load from localStorage (or seed on first run).
   useEffect(() => {
@@ -30,15 +32,17 @@ export function StoreProvider({ children }) {
       const raw = localStorage.getItem(KEY);
       if (raw) {
         const data = JSON.parse(raw);
-        setCustomers(data.customers || []);
-        setUser({ ...DEFAULT_USER, ...(data.user || {}) });
+        setUser({
+          name: data.user?.name || DEFAULT_USER.name,
+          email: data.user?.email || DEFAULT_USER.email,
+        });
         setSettings({ ...DEFAULT_SETTINGS, ...(data.settings || {}) });
-        setSession(!!data.session);
-      } else {
-        setCustomers(buildSeed());
       }
+      const token = sessionStorage.getItem(TOKEN_KEY);
+      setAccessToken(token);
+      setSession(Boolean(token));
     } catch {
-      setCustomers(buildSeed());
+      setCustomers([]);
     }
     setReady(true);
   }, []);
@@ -47,80 +51,168 @@ export function StoreProvider({ children }) {
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify({ customers, user, settings, session }));
+      localStorage.setItem(KEY, JSON.stringify({ user, settings }));
     } catch {
       /* storage unavailable */
     }
-  }, [ready, customers, user, settings, session]);
+  }, [ready, user, settings]);
 
   const login = useCallback(
-    (identifier, password) => {
-      const id = identifier.trim().toLowerCase();
-      const okId = id === user.email.toLowerCase() || id === user.username.toLowerCase();
-      if (okId && password === user.password) {
+    async (email, password) => {
+      try {
+        const response = await apiRequest("/api/v1/auth/login", {
+          method: "POST",
+          body: { email: email.trim(), password },
+        });
+        const attributes = response?.data?.attributes;
+        const token = attributes?.tokens?.access?.token;
+        const backendUser = attributes?.user;
+        if (!token || !backendUser) {
+          throw new Error("The login response did not include a user and access token.");
+        }
+
+        sessionStorage.setItem(TOKEN_KEY, token);
+        setAccessToken(token);
+        setUser({
+          name:
+            backendUser.fullName ||
+            [backendUser.firstName, backendUser.lastName].filter(Boolean).join(" ") ||
+            backendUser.email,
+          email: backendUser.email,
+        });
         setSession(true);
         return { ok: true };
+      } catch (error) {
+        return { ok: false, error: error.message || "Unable to log in." };
       }
-      return { ok: false, error: "Incorrect email/username or password." };
     },
-    [user]
+    []
   );
 
-  const logout = useCallback(() => setSession(false), []);
-
-  const addCustomer = useCallback((data) => {
-    const expiryDate = addMonths(data.startDate, data.durationMonths);
-    const customer = {
-      id: `c${Date.now()}`,
-      name: data.name.trim(),
-      phone: data.phone.trim(),
-      email: (data.email || "").trim(),
-      startDate: data.startDate,
-      durationMonths: data.durationMonths,
-      expiryDate,
-      createdAt: data.startDate,
-      renewals: [
-        { type: "first", months: data.durationMonths, from: data.startDate, to: expiryDate },
-      ],
-    };
-    setCustomers((prev) => [customer, ...prev]);
-    return customer;
+  const logout = useCallback(() => {
+    sessionStorage.removeItem(TOKEN_KEY);
+    setAccessToken(null);
+    setSession(false);
   }, []);
 
-  const updateCustomer = useCallback((id, patch) => {
-    setCustomers((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  }, []);
+  const refreshCustomers = useCallback(async () => {
+    if (!accessToken) {
+      setCustomers([]);
+      setCustomersError("");
+      return false;
+    }
 
-  // Renewing extends from the current expiry if still running, otherwise from today.
-  const renewCustomer = useCallback((id, months) => {
-    let result = null;
-    setCustomers((prev) =>
-      prev.map((c) => {
-        if (c.id !== id) return c;
-        const today = todayISO();
-        const from = daysBetween(today, c.expiryDate) >= 0 ? c.expiryDate : today;
-        const to = addMonths(from, months);
-        result = { ...c, startDate: from, durationMonths: months, expiryDate: to };
-        result.renewals = [...c.renewals, { type: "renewal", months, from, to }];
-        return result;
-      })
-    );
-    return result;
-  }, []);
+    setCustomersLoading(true);
+    setCustomersError("");
+    try {
+      const response = await apiRequest("/api/v1/customer/all", {
+        token: accessToken,
+        cache: "no-store",
+      });
+      const records = response?.data?.attributes;
+      if (!Array.isArray(records)) {
+        throw new Error("The backend returned an unexpected customer list.");
+      }
+      setCustomers(records.map(normalizeCustomer));
+      return true;
+    } catch (error) {
+      setCustomersError(error.message || "Unable to load customers.");
+      if (error.status === 401) logout();
+      return false;
+    } finally {
+      setCustomersLoading(false);
+    }
+  }, [accessToken, logout]);
 
-  const deleteCustomer = useCallback((id) => {
-    setCustomers((prev) => prev.filter((c) => c.id !== id));
-  }, []);
+  useEffect(() => {
+    if (accessToken) {
+      refreshCustomers();
+    } else {
+      setCustomers([]);
+      setCustomersError("");
+      setCustomersLoading(false);
+    }
+  }, [accessToken, refreshCustomers]);
+
+  const addCustomer = useCallback(async (data) => {
+    const response = await apiRequest("/api/v1/customer/create", {
+      method: "POST",
+      token: accessToken,
+      body: {
+        fullName: data.name.trim(),
+        phone: data.phone.trim(),
+        ...(data.email?.trim() ? { email: data.email.trim() } : {}),
+        startDate: data.startDate,
+        durationMonths: Number(data.durationMonths),
+      },
+    });
+    await refreshCustomers();
+    return normalizeCustomer(response?.data?.attributes);
+  }, [accessToken, refreshCustomers]);
+
+  const updateCustomer = useCallback(async (id, patch) => {
+    const body = {};
+    if (patch.name !== undefined) body.fullName = patch.name;
+    if (patch.phone !== undefined) body.phone = patch.phone;
+    if (patch.email !== undefined) body.email = patch.email;
+
+    const response = await apiRequest(`/api/v1/customer/update/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      token: accessToken,
+      body,
+    });
+    await refreshCustomers();
+    return response?.data?.attributes;
+  }, [accessToken, refreshCustomers]);
+
+  const renewCustomer = useCallback(async (id, months) => {
+    const customer = customers.find((item) => item.id === id);
+    if (!customer) throw new Error("Customer not found.");
+
+    const today = todayISO();
+    const from = daysBetween(today, customer.expiryDate) >= 0 ? customer.expiryDate : today;
+    const expiryDate = addMonths(from, months);
+    await apiRequest(`/api/v1/customer/update/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      token: accessToken,
+      body: { startDate: from, durationMonths: months, expiresAt: expiryDate },
+    });
+    await refreshCustomers();
+    return { ...customer, startDate: from, durationMonths: months, expiryDate };
+  }, [accessToken, customers, refreshCustomers]);
+
+  const deleteCustomer = useCallback(async (id) => {
+    await apiRequest(`/api/v1/customer/delete/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token: accessToken,
+    });
+    await refreshCustomers();
+  }, [accessToken, refreshCustomers]);
+
+  const sendCustomerReminderEmail = useCallback(async (id, subject, message) => {
+    await apiRequest(`/api/v1/customer/send-reminder-email/${encodeURIComponent(id)}`, {
+      method: "POST",
+      token: accessToken,
+      body: { subject, message },
+    });
+  }, [accessToken]);
 
   const updateUser = useCallback((patch) => setUser((u) => ({ ...u, ...patch })), []);
 
   const changePassword = useCallback(
-    (current, next) => {
-      if (current !== user.password) return { ok: false, error: "Current password is incorrect." };
-      setUser((u) => ({ ...u, password: next }));
-      return { ok: true };
+    async (current, next) => {
+      try {
+        await apiRequest("/api/v1/auth/change-password", {
+          method: "POST",
+          token: accessToken,
+          body: { oldPassword: current, newPassword: next },
+        });
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, error: error.message || "Unable to update password." };
+      }
     },
-    [user]
+    [accessToken]
   );
 
   const updateSettings = useCallback((patch) => setSettings((s) => ({ ...s, ...patch })), []);
@@ -129,7 +221,10 @@ export function StoreProvider({ children }) {
     () => ({
       ready,
       session,
+      accessToken,
       customers,
+      customersLoading,
+      customersError,
       user,
       settings,
       login,
@@ -138,14 +233,17 @@ export function StoreProvider({ children }) {
       updateCustomer,
       renewCustomer,
       deleteCustomer,
+      sendCustomerReminderEmail,
+      refreshCustomers,
       updateUser,
       changePassword,
       updateSettings,
     }),
     [
-      ready, session, customers, user, settings, login, logout, addCustomer,
-      updateCustomer, renewCustomer, deleteCustomer, updateUser, changePassword,
-      updateSettings,
+      ready, session, accessToken, customers, customersLoading, customersError,
+      user, settings, login, logout, addCustomer,
+      updateCustomer, renewCustomer, deleteCustomer, sendCustomerReminderEmail, updateUser, changePassword,
+      refreshCustomers, updateSettings,
     ]
   );
 

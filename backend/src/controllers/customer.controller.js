@@ -1,7 +1,8 @@
 const httpStatus = require("http-status");
 const catchAsync = require("../utils/catchAsync");
 const response = require("../config/response");
-const { customerService } = require("../services");
+const { customerService, emailService } = require("../services");
+const ApiError = require("../utils/ApiError");
 
 //createCustomer
 const createCustomer = catchAsync(async (req, res) => {
@@ -83,6 +84,44 @@ const getDashboardStats = catchAsync(async (req, res) => {
   );
 });
 
+const sendReminderEmail = catchAsync(async (req, res) => {
+  const customer = await customerService.getCustomerById(req.params.id);
+  if (!customer.email) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "This customer has no email address");
+  }
+
+  const expiryDate = customer.expiresAt
+    ? new Date(customer.expiresAt).toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+    : "Not available";
+  const now = new Date();
+  const expiry = customer.expiresAt ? new Date(customer.expiresAt) : null;
+  const status = !expiry
+    ? "No expiry date"
+    : expiry < now
+      ? "Expired"
+      : "Expiring soon";
+  const html = emailService.buildReminderEmailTemplate({
+    customerName: customer.fullName,
+    message: req.body.message,
+    expiryDate,
+    status,
+  });
+
+  await emailService.sendEmail(customer.email, "Subscription reminder — Niger Today TV", html);
+  res.status(httpStatus.OK).json(
+    response({
+      message: "Email Sent",
+      status: "OK",
+      statusCode: httpStatus.OK,
+      data: {},
+    }),
+  );
+});
+
 module.exports = {
   createCustomer,
   getCustomerAll,
@@ -90,4 +129,5 @@ module.exports = {
   updateCustomerById,
   getDashboardStats,
   deleteCustomerById,
+  sendReminderEmail,
 };

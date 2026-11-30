@@ -19,16 +19,13 @@ mongoose.connect(config.mongoose.url, config.mongoose.options).then(() => {
   const socketIO = require("./utils/socketIO");
   const io = socketIo(server, {
     cors: {
-      origin: "*"
+      origin: config.frontendUrl
     },
   });
 
   socketIO(io);
 
   global.io = io;
-  server.listen(config.port, process.env.BACKEND_IP, () => {
-    // logger.info(`Socket IO listening to port ${config.port}`);
-  });
 });
 
 const exitHandler = () => {

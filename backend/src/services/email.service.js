@@ -21,6 +21,74 @@ const sendEmail = async (to, subject, html) => {
   await transport.sendMail(msg);
 };
 
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot")
+    .replace(/'/g, "&#039;");
+
+const buildReminderEmailTemplate = ({ customerName, message, expiryDate, status }) => {
+  const safeName = escapeHtml(customerName);
+  const safeMessage = escapeHtml(message).replace(/\n/g, "<br>");
+  const safeExpiry = escapeHtml(expiryDate || "Not available");
+  const safeStatus = escapeHtml(status || "Subscription reminder");
+  const statusColor = String(status || "").toLowerCase().includes("expired")
+    ? "#dc2626"
+    : "#d97706";
+
+  return `
+<!doctype html>
+<html>
+  <body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f1f5f9;padding:32px 12px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;">
+            <tr>
+              <td style="background:#4f46e5;padding:24px 32px;">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                  <tr>
+                    <td style="color:#ffffff;font-size:20px;font-weight:700;">Niger Today TV</td>
+                    <td align="right" style="color:#c7d2fe;font-size:12px;">Subscription Reminder</td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px;">
+                <p style="margin:0 0 8px;font-size:14px;color:#64748b;">Hello ${safeName},</p>
+                <h1 style="margin:0 0 20px;font-size:24px;line-height:32px;color:#0f172a;">Your subscription needs attention</h1>
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-bottom:24px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+                  <tr>
+                    <td style="padding:16px 18px;">
+                      <p style="margin:0 0 4px;font-size:12px;color:#64748b;">Status</p>
+                      <p style="margin:0 0 14px;font-size:15px;font-weight:700;color:${statusColor};">${safeStatus}</p>
+                      <p style="margin:0 0 4px;font-size:12px;color:#64748b;">Expiration date</p>
+                      <p style="margin:0;font-size:15px;font-weight:700;color:#0f172a;">${safeExpiry}</p>
+                    </td>
+                  </tr>
+                </table>
+                <div style="margin:0 0 24px;padding:18px;background:#eef2ff;border-left:4px solid #4f46e5;border-radius:8px;font-size:15px;line-height:24px;color:#334155;">
+                  ${safeMessage}
+                </div>
+                <p style="margin:0;color:#64748b;font-size:13px;line-height:21px;">Please renew your subscription to keep enjoying uninterrupted service.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 32px;background:#f8fafc;border-top:1px solid #e2e8f0;text-align:center;">
+                <p style="margin:0;font-size:12px;color:#94a3b8;">Niger Today TV · Subscription Service</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+};
+
 const sendEmailVerification = async (to, otp) => {
   console.log("sendEmailVerification", to, otp);
   const subject = "User verification code";
@@ -96,6 +164,7 @@ If you did not create an account, then ignore this email.`;
 module.exports = {
   transport,
   sendEmail,
+  buildReminderEmailTemplate,
   sendResetPasswordEmail,
   sendVerificationEmail,
   sendEmailVerification,

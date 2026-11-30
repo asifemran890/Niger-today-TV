@@ -20,7 +20,10 @@ export function matchesQuery(customer, q) {
 }
 
 export function withStatus(customers) {
-  return customers.map((c) => ({ ...c, status: getStatus(c) }));
+  return customers.map((c) => ({
+    ...c,
+    status: c.expiryDate ? getStatus(c) : { key: "active", days: null, label: "No expiry date" },
+  }));
 }
 
 export function monthsLabel(m) {

@@ -5,51 +5,39 @@ import { useRouter } from "next/navigation";
 import Logo from "@/components/Logo";
 import { useStore } from "@/lib/store";
 import { useToast } from "@/components/Toast";
-import { getStatus } from "@/lib/dates";
 
 export default function LoginPage() {
-  const { ready, session, customers, login } = useStore();
+  const { ready, session, login } = useStore();
   const toast = useToast();
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     if (ready && session) router.replace("/dashboard");
   }, [ready, session, router]);
 
-  const stats = customers.reduce(
-    (a, c) => {
-      const k = getStatus(c).key;
-      if (k === "active") a.active++;
-      if (k === "expiring") a.expiring++;
-      if (k === "expired") a.expired++;
-      return a;
-    },
-    { active: 0, expiring: 0, expired: 0 },
-  );
-
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     if (!identifier.trim() || !password) {
-      setError("Enter your email or username and password.");
+      setError("Enter your email and password.");
       return;
     }
-    const res = login(identifier, password);
-    if (!res.ok) return setError(res.error);
-    router.replace("/dashboard");
+    setIsSubmitting(true);
+    setError("");
+    try {
+      const result = await login(identifier, password);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.replace("/dashboard");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
-
-  const cards = [
-    { n: stats.active, label: "customers active", color: "text-emerald-600" },
-    {
-      n: stats.expiring,
-      label: "expiring this month",
-      color: "text-amber-600",
-    },
-    { n: stats.expired, label: "expired — follow up", color: "text-red-600" },
-  ];
 
   return (
     <div className="flex min-h-screen">
@@ -76,19 +64,6 @@ export default function LoginPage() {
             Track every customer subscription, see who is expiring, and send
             renewal reminders in one place.
           </p>
-          <div className="mt-6 flex flex-col gap-2.5">
-            {cards.map((c) => (
-              <div
-                key={c.label}
-                className="flex w-fit items-center gap-2.5 rounded-xl bg-white px-4 py-2.5 shadow-card"
-              >
-                <span className={`text-lg font-bold ${c.color}`}>{c.n}</span>
-                <span className="text-xs font-medium text-ink-700">
-                  {c.label}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
         <p className="text-[11px] text-white/60">
           Private owner dashboard · Works on phone and computer
@@ -111,14 +86,14 @@ export default function LoginPage() {
           <form onSubmit={submit} noValidate>
             <div className="mb-4">
               <label className="label" htmlFor="id">
-                Email or username
+                Email address
               </label>
               <input
                 id="id"
                 autoComplete="username"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="owner@email.com"
+                placeholder="admin@example.com"
                 className="input"
               />
             </div>
@@ -151,15 +126,13 @@ export default function LoginPage() {
               </button>
             </div>
             {error && <p className="mb-3 text-xs text-red-600">{error}</p>}
-            <button type="submit" className="btn-primary w-full py-2.5">
-              Log in
+            <button type="submit" disabled={isSubmitting} className="btn-primary w-full py-2.5 disabled:opacity-60">
+              {isSubmitting ? "Logging in…" : "Log in"}
             </button>
           </form>
 
           <p className="mt-6 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-ink-500">
-            Demo login:{" "}
-            <span className="font-medium text-ink-700">owner@email.com</span> /{" "}
-            <span className="font-medium text-ink-700">admin123</span>
+            Sign in with an account registered in the backend.
           </p>
         </div>
       </section>
