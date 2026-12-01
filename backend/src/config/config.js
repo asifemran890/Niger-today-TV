@@ -10,7 +10,7 @@ const envVarsSchema = Joi.object()
       .valid("production", "development", "test")
       .required(),
     PORT: Joi.number().default(3001),
-    FRONTEND_URL: Joi.string().default("http://localhost:3000"),
+    FRONTEND_URL: Joi.string().default("https://niger-today-tv.vercel.app"),
     MONGODB_URL: Joi.string().required().description("Mongo DB url"),
     JWT_SECRET: Joi.string().required().description("JWT secret key"),
     CRON_SECRET: Joi.string().description("Vercel cron authorization secret"),

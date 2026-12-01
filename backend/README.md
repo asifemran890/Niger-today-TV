@@ -154,7 +154,7 @@ Feel free to fork this repository and submit pull requests.
 
 ## 📧 Contact
 
-**Authors**: [Md. Shadat Hossain](mailto:shadathossan3500@gmail.com) & Sahinur Islam
+**Authors**: [Md. Asif Emran](mailto:asifemran890@gmail.com) 
 
 If you have any questions, feel free to reach out!
 
