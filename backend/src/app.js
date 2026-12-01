@@ -8,6 +8,7 @@ const passport = require("passport");
 const httpStatus = require("http-status");
 const status = require("express-status-monitor");
 const config = require("./config/config");
+const connectToDatabase = require("./config/database");
 const morgan = require("./config/morgan");
 const { jwtStrategy } = require("./config/passport");
 const { authLimiter } = require("./middlewares/rateLimiter");
@@ -49,6 +50,11 @@ app.options("*", cors(corsOptions));
 // jwt authentication
 app.use(passport.initialize());
 passport.use("jwt", jwtStrategy);
+
+// Ensure serverless requests do not run database queries before MongoDB connects.
+app.use((req, res, next) => {
+  connectToDatabase().then(() => next()).catch(next);
+});
 
 // limit repeated failed requests to auth endpoints
 if (config.env === "production") {

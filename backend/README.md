@@ -61,13 +61,24 @@ Create a `.env` file and configure the required environment variables:
 
 ```ini
 PORT=3000
-MONGO_URI=your_mongodb_uri
+NODE_ENV=development
+MONGODB_URL=your_mongodb_uri
 JWT_SECRET=your_jwt_secret
 STRIPE_SECRET=your_stripe_secret
 EMAIL_SERVICE=your_email_service
 EMAIL_USER=your_email
 EMAIL_PASSWORD=your_email_password
 ```
+
+### Deploying the backend to Vercel
+
+Set `NODE_ENV=production`, `MONGODB_URL`, `JWT_SECRET`, and `FRONTEND_URL` in
+the Vercel project's Environment Variables for the Production environment, then
+redeploy. `MONGODB_URL` must be a MongoDB connection URI with the database name
+included. In MongoDB Atlas, ensure the database user credentials are valid and
+the deployment can reach the cluster through its Network Access rules. For
+Vercel deployments without a fixed outbound IP, configure Atlas access for
+Vercel's outbound network as appropriate for your security requirements.
 
 ### 4️⃣ Run the server
 
