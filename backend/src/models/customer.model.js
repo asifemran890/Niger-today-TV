@@ -27,6 +27,11 @@ const customerSchema = new mongoose.Schema(
     expiresAt: {
       type: Date,
     },
+    reminderEmailKeys: {
+      type: [String],
+      default: [],
+      select: false,
+    },
   },
   {
     timestamps: true,

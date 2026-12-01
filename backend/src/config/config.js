@@ -13,6 +13,7 @@ const envVarsSchema = Joi.object()
     FRONTEND_URL: Joi.string().default("http://localhost:3000"),
     MONGODB_URL: Joi.string().required().description("Mongo DB url"),
     JWT_SECRET: Joi.string().required().description("JWT secret key"),
+    CRON_SECRET: Joi.string().description("Vercel cron authorization secret"),
     JWT_ACCESS_EXPIRATION_MINUTES: Joi.number()
       .default(30)
       .description("minutes after which access tokens expire"),
@@ -73,5 +74,8 @@ module.exports = {
       },
     },
     from: envVars.EMAIL_FROM,
+  },
+  cron: {
+    secret: envVars.CRON_SECRET,
   },
 };

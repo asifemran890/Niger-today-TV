@@ -7,9 +7,9 @@
     "dev": "nodemon src/index.js",
     "build": "webpack --mode=production",
     "seed": "node src/utils/seeder.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
-  "author": "Md. Shadat Hossain",
+  "author": "Md. Asif Emran",
   "license": "ISC",
   "dependencies": {
     "axios": "^1.6.2",

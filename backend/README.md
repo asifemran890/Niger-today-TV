@@ -80,6 +80,12 @@ the deployment can reach the cluster through its Network Access rules. For
 Vercel deployments without a fixed outbound IP, configure Atlas access for
 Vercel's outbound network as appropriate for your security requirements.
 
+The daily Vercel Cron job sends customer renewal reminders at 10:00 AM
+Bangladesh time: 3 and 1 day before expiry, and once the day after expiry.
+Set `CRON_SECRET` in Vercel Production Environment Variables to protect the
+cron endpoint. Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
+`SMTP_PASSWORD`, and `EMAIL_FROM` as well, then redeploy.
+
 ### 4️⃣ Run the server
 
 ```sh
