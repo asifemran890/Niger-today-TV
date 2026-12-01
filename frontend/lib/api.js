@@ -1,5 +1,4 @@
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || " http://192.168.0.104:3001";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
 const dateOnly = (value) => {
   if (!value) return "";
@@ -49,7 +48,9 @@ export async function apiRequest(path, { token, body, ...options } = {}) {
   }
 
   if (!response.ok) {
-    const error = new Error(payload.message || `Request failed (${response.status})`);
+    const error = new Error(
+      payload.message || `Request failed (${response.status})`,
+    );
     error.status = response.status;
     throw error;
   }

@@ -83,21 +83,21 @@ export default function CustomersPage() {
       ) : (
         <div className="card overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px]">
+            <table className="w-full min-w-0 sm:min-w-[720px]">
               <thead className="bg-slate-50">
                 <tr>
-                  <th className="th">Customer</th>
-                  <th className="th">Phone</th>
-                  <th className="th">Start date</th>
-                  <th className="th">Duration</th>
-                  <th className="th">Expires</th>
-                  <th className="th">Status</th>
+                  <th className="th px-2 sm:px-4">Customer</th>
+                  <th className="th hidden sm:table-cell">Phone</th>
+                  <th className="th hidden sm:table-cell">Start date</th>
+                  <th className="th hidden sm:table-cell">Duration</th>
+                  <th className="th hidden sm:table-cell">Expires</th>
+                  <th className="th px-2 sm:px-4">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((customer) => (
                   <tr key={customer.id} className="hover:bg-slate-50/60">
-                    <td className="td">
+                    <td className="td px-2 sm:px-4">
                       <button type="button" onClick={() => setSelectedCustomer(customer)} className="flex items-center gap-2.5 text-left">
                         <Avatar name={customer.name || "Customer"} />
                         <span>
@@ -110,13 +110,13 @@ export default function CustomersPage() {
                         </span>
                       </button>
                     </td>
-                    <td className="td">{customer.phone || "—"}</td>
-                    <td className="td">{customer.startDate ? fmtShort(customer.startDate) : "—"}</td>
-                    <td className="td">
+                    <td className="td hidden sm:table-cell">{customer.phone || "—"}</td>
+                    <td className="td hidden sm:table-cell">{customer.startDate ? fmtShort(customer.startDate) : "—"}</td>
+                    <td className="td hidden sm:table-cell">
                       {customer.durationMonths ? `${customer.durationMonths} mo` : "—"}
                     </td>
-                    <td className="td">{customer.expiryDate ? fmtShort(customer.expiryDate) : "—"}</td>
-                    <td className="td">
+                    <td className="td hidden sm:table-cell">{customer.expiryDate ? fmtShort(customer.expiryDate) : "—"}</td>
+                    <td className="td px-2 sm:px-4">
                       <StatusBadge status={customer.status} />
                     </td>
                   </tr>

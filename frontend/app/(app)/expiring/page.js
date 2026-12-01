@@ -85,20 +85,20 @@ export default function ExpiringPage() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[720px]">
+          <table className="w-full min-w-0 sm:min-w-[720px]">
             <thead className="bg-slate-50">
               <tr>
-                <th className="th">Customer</th>
-                <th className="th">Phone</th>
-                <th className="th">Expires</th>
-                <th className="th">Remaining</th>
-                <th className="th">Actions</th>
+                <th className="th px-2 sm:px-4">Customer</th>
+                <th className="th hidden sm:table-cell">Phone</th>
+                <th className="th hidden sm:table-cell">Expires</th>
+                <th className="th px-2 sm:px-4">Remaining</th>
+                <th className="th hidden sm:table-cell">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((c) => (
                 <tr key={c.id} className="hover:bg-slate-50/60">
-                  <td className="td">
+                  <td className="td px-2 sm:px-4">
                     <button type="button" onClick={() => setSelectedCustomer(c)} className="flex items-center gap-2.5 text-left">
                       <Avatar name={c.name} />
                       <span>
@@ -107,10 +107,10 @@ export default function ExpiringPage() {
                       </span>
                     </button>
                   </td>
-                  <td className="td">{c.phone}</td>
-                  <td className="td">{fmtShort(c.expiryDate)}</td>
-                  <td className="td"><StatusBadge status={c.status} /></td>
-                  <td className="td">
+                  <td className="td hidden sm:table-cell">{c.phone}</td>
+                  <td className="td hidden sm:table-cell">{fmtShort(c.expiryDate)}</td>
+                  <td className="td px-2 sm:px-4"><StatusBadge status={c.status} /></td>
+                  <td className="td hidden sm:table-cell">
                     <div className="flex gap-2">
                       <button className="btn-soft btn-sm" onClick={() => setReminder(c)}>
                         <MessageCircle size={13} /> Send Reminder
